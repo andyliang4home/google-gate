@@ -6,21 +6,23 @@ It is a gate in the browser, not server security: it keeps strangers who find an
 
 ## Who can sign in
 
+**Easiest:** double-click **Manage Sign-in List.command** in this folder. It shows the list, asks whether to add or remove someone, and then does everything: updates `allowed.json`, pushes it, and in every app listed in `apps.local.json` updates `vendor/google-gate`, commits only that, and pushes (each app redeploys).
+
+The same from Terminal:
+
 ```bash
 node tools/allow.mjs list
-node tools/allow.mjs add Grandma grandma@example.com
-node tools/allow.mjs remove Grandma
+node tools/allow.mjs add Grandma grandma@example.com --apps all
+node tools/allow.mjs remove Grandma --apps all
+node tools/allow.mjs check --apps all   # what would happen, changes nothing
+node tools/allow.mjs sync --apps all    # push the current list to the apps
 ```
 
-Then commit and push this repo, and in **each app**:
+`--apps` takes `all` or app names (`--apps "Drivetime,StudyBun"`). Without `--apps`, `add` and `remove` only edit `allowed.json`.
 
-```bash
-git submodule update --remote vendor/google-gate
-git commit -am "Update sign-in list"
-git push
-```
+**apps.local.json** (not committed; start from `apps.example.json`) lists your apps: `name`, `path` (its folder) and `branch` (the one that deploys). An app is skipped, with the reason, when it is on another branch, behind or ahead of GitHub, has changes inside `vendor/google-gate`, or has no submodule. Other uncommitted work in an app is never committed. Fix the reason, then run `sync`.
 
-Each app redeploys. A removed person is signed out the next time the new version of the app opens.
+A removed person is signed out the next time the new version of each app opens.
 
 ## Adding the gate to an app
 
