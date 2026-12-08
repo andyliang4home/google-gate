@@ -39,6 +39,17 @@ Each app redeploys. A removed person is signed out the next time the new version
 4. Google Cloud: add the app's address to the OAuth client's **Authorized JavaScript origins**. One client ID can serve every app.
 5. Cloudflare Pages clones public submodules. After a fresh clone run `git submodule update --init`.
 
+## Apps that already sign in with Google
+
+An app that signs in another way (for example the token model, for Drive access) skips `requireSignIn` and checks the email it gets from Google:
+
+```js
+import { isAllowedEmail } from '../vendor/google-gate/gate.js';
+if (!(await isAllowedEmail(profile.email, __ALLOWED_HASHES__))) signOutAndSayNotAllowed();
+```
+
+Check after each sign-in and when the app starts with a saved account, so removing someone from the list signs them out. TypeScript apps get types from `gate.d.ts` and `hashes.d.mts`.
+
 ## Rules
 
 - Never change `HASH_PREFIX` in `gate.js`: every hash, every saved sign-in and data keyed by the hash depend on it.

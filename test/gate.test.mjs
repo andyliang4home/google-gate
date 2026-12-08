@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { decodeJwt, emailHash, checkClaims, savedUser, messages } from '../gate.js';
+import { decodeJwt, emailHash, checkClaims, savedUser, messages, isAllowedEmail } from '../gate.js';
 
 const CLIENT = 'test-client.apps.googleusercontent.com';
 const KEY = 'test-app-auth';
@@ -68,4 +68,12 @@ test('savedUser keeps a sign-in only while the account is still allowed', async 
 test('messages name the app', () => {
   assert.match(messages('Test App')['not-allowed'], /use Test App\./);
   assert.match(messages('Test App').offline, /Test App works offline/);
+});
+
+test('isAllowedEmail checks an email from another sign-in', async () => {
+  const allowed = [await emailHash('hayley@example.com')];
+  assert.equal(await isAllowedEmail(' Hayley@Example.com', allowed), true);
+  assert.equal(await isAllowedEmail('stranger@example.com', allowed), false);
+  assert.equal(await isAllowedEmail('', allowed), false);
+  assert.equal(await isAllowedEmail(undefined, allowed), false);
 });

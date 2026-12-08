@@ -40,6 +40,14 @@ export async function emailHash(email) {
 }
 
 /**
+ * For apps that already sign in with Google another way (for example the
+ * token model, for Drive access): is this verified email on the list?
+ */
+export async function isAllowedEmail(email, allowed) {
+  return Boolean(email) && allowed.includes(await emailHash(email));
+}
+
+/**
  * Check a Google ID token's claims.
  * @returns {Promise<{ok:true, hash:string, name:string} | {ok:false, reason:'invalid'|'expired'|'unverified'|'not-allowed'}>}
  */
