@@ -1,7 +1,7 @@
 // tools/sync.mjs against throwaway git repos (local "GitHub" = bare repos in a temp folder).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { git, pickApps, publishList, readApps, syncApp } from '../tools/sync.mjs';
@@ -29,18 +29,20 @@ function newGate() {
   return { remote, work };
 }
 
-function newApp(gate, branch = 'main') {
+function newApp(gate, branch = 'main', folder = '') {
   const remote = path.join(root, `app-${Math.random().toString(36).slice(2)}.git`);
   git(root, 'init', '--quiet', '--bare', '-b', branch, remote);
   const work = `${remote}-work`;
   git(root, 'clone', '--quiet', remote, work);
   git(work, 'checkout', '--quiet', '-b', branch);
-  writeFileSync(path.join(work, 'app.js'), 'one\n');
+  const appDir = path.join(work, folder);
+  mkdirSync(appDir, { recursive: true });
+  writeFileSync(path.join(appDir, 'app.js'), 'one\n');
   git(work, 'add', '.');
-  git(work, 'submodule', 'add', '--quiet', `file://${gate.remote}`, 'vendor/google-gate');
+  git(work, 'submodule', 'add', '--quiet', `file://${gate.remote}`, path.posix.join(folder, 'vendor/google-gate'));
   git(work, 'commit', '--quiet', '-m', 'app');
   git(work, 'push', '--quiet', '-u', 'origin', branch);
-  return { remote, work, app: { name: 'App', path: work, branch } };
+  return { remote, work, app: { name: 'App', path: appDir, branch } };
 }
 
 function changeList(gate, name) {
@@ -77,6 +79,22 @@ test('syncApp moves the app to the newest list, commits only that, and pushes', 
   assert.equal(remoteSubmodule({ remote }), git(gate.remote, 'rev-parse', 'main'));
   assert.equal(git(remote, 'show', 'HEAD:app.js'), 'one');
   assert.equal(git(work, 'status', '--porcelain'), 'M app.js');
+  assert.equal(syncApp(app).status, 'up-to-date');
+});
+
+test('syncApp updates an app that lives in a subfolder of its repo (e.g. web/)', () => {
+  const gate = newGate();
+  const { work, app, remote } = newApp(gate, 'main', 'web');
+  writeFileSync(path.join(work, 'web/app.js'), 'work in progress\n');
+  changeList(gate, 'B');
+  publishList(gate.work, 'Allow B');
+
+  assert.equal(syncApp(app, { dryRun: true }).status, 'ready');
+  const r = syncApp(app);
+  assert.equal(r.status, 'pushed', r.detail);
+  assert.equal(git(remote, 'rev-parse', 'HEAD:web/vendor/google-gate'), git(gate.remote, 'rev-parse', 'main'));
+  assert.equal(git(remote, 'show', 'HEAD:web/app.js'), 'one');
+  assert.equal(git(work, 'status', '--porcelain'), 'M web/app.js');
   assert.equal(syncApp(app).status, 'up-to-date');
 });
 
@@ -129,6 +147,9 @@ test('syncApp skips a folder that is not an app', () => {
   const r = syncApp({ name: 'Nope', path: path.join(root, 'missing'), branch: 'main' });
   assert.equal(r.status, 'skipped');
   assert.match(r.detail, /no git repo/);
+  const plain = path.join(root, 'plain-folder');
+  mkdirSync(plain);
+  assert.match(syncApp({ name: 'Plain', path: plain, branch: 'main' }).detail, /no git repo/);
 });
 
 test('readApps and pickApps', () => {

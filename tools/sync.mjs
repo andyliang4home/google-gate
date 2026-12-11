@@ -17,6 +17,16 @@ export function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
+/** True when dir is inside a git work tree (at its top or in a subfolder such as web/). */
+function inGitWorkTree(dir) {
+  if (!existsSync(dir)) return false;
+  try {
+    return git(dir, 'rev-parse', '--is-inside-work-tree') === 'true';
+  } catch {
+    return false;
+  }
+}
+
 function currentBranch(cwd) {
   return git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD');
 }
@@ -74,7 +84,7 @@ export function publishList(gateDir, message, { branch = 'main' } = {}) {
 export function syncApp(app, { message = 'Update sign-in list (google-gate)', dryRun = false } = {}) {
   const done = (status, detail) => ({ name: app.name, status, detail });
   const dir = app.path;
-  if (!existsSync(path.join(dir, '.git'))) return done('skipped', `no git repo at ${dir}`);
+  if (!inGitWorkTree(dir)) return done('skipped', `no git repo at ${dir}`);
   if (!existsSync(path.join(dir, SUBMODULE, 'allowed.json'))) return done('skipped', `${SUBMODULE} is missing (run git submodule update --init there)`);
   try {
     const on = currentBranch(dir);

@@ -20,7 +20,7 @@ node tools/allow.mjs sync --apps all    # push the current list to the apps
 
 `--apps` takes `all` or app names (`--apps "Drivetime,StudyBun"`). Without `--apps`, `add` and `remove` only edit `allowed.json`.
 
-**apps.local.json** (not committed; start from `apps.example.json`) lists your apps: `name`, `path` (its folder) and `branch` (the one that deploys). An app is skipped, with the reason, when it is on another branch, behind or ahead of GitHub, has changes inside `vendor/google-gate`, or has no submodule. Other uncommitted work in an app is never committed. Fix the reason, then run `sync`.
+**apps.local.json** (not committed; start from `apps.example.json`) lists your apps: `name`, `path` (its folder: the repo itself, or the subfolder that holds `vendor/google-gate`, such as `web`) and `branch` (the one that deploys). An app is skipped, with the reason, when it is on another branch, behind or ahead of GitHub, has changes inside `vendor/google-gate`, or has no submodule. Other uncommitted work in an app is never committed. Fix the reason, then run `sync`.
 
 A removed person is signed out the next time the new version of each app opens.
 
